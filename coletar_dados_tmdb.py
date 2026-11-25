@@ -2,6 +2,8 @@ import os
 import csv
 import requests
 from dotenv import load_dotenv
+from IPython.display import display
+import pandas as pd
 
 load_dotenv()
 
@@ -48,6 +50,59 @@ def validar_token() -> bool:
     except requests.exceptions.RequestException as e:
         print(f"\n[ERRO DE CONEXAO] Nao foi possivel conectar ao TMDB: {e}\n")
         return False
+
+def buscar_filmes_por_pais(id_pais: str, quantidade: int) -> list[dict]:
+    """Retorna a quantidade pedida de filmes por país de origem.
+    """
+    codigo_pais = id_pais.strip() if isinstance(id_pais, str) else ""
+    if len(codigo_pais) != 2 or not codigo_pais.isascii() or not codigo_pais.isalpha():
+        raise ValueError("Informe o código de duas letras do país, como BR.")
+    if type(quantidade) is not int or quantidade < 0:
+        raise ValueError("A quantidade deve ser um inteiro maior ou igual a zero.")
+    if quantidade == 0:
+        return []
+
+    url = f"{BASE_URL}/discover/movie"
+    parametros = {
+        **PARAMETROS_PADRAO,
+        "with_origin_country": codigo_pais.upper(),
+        "sort_by": "popularity.desc",
+    }
+    filmes = []
+    ids_filmes = set()
+
+    # A API do TMDB aceita páginas de 1 a 500.
+    for pagina in range(1, 501):
+        try:
+            resposta = requests.get(
+                url,
+                headers=HEADERS,
+                params={**parametros, "page": pagina},
+                timeout=10,
+            )
+            resposta.raise_for_status()
+            dados = resposta.json()
+        except requests.HTTPError as erro:
+            status = erro.response.status_code
+            raise RuntimeError(f"Erro do TMDB na página {pagina} (HTTP {status}).") from None
+        except requests.RequestException:
+            raise RuntimeError(f"Falha ao consultar a página {pagina} do TMDB.") from None
+
+        resultados = dados["results"]
+        for filme in resultados:
+            id_filme = filme["id"]
+            if id_filme in ids_filmes:
+                continue
+            filmes.append(filme)
+            ids_filmes.add(id_filme)
+            if len(filmes) == quantidade:
+                return filmes
+
+        if not resultados or pagina >= dados["total_pages"]:
+            break
+
+    return filmes
+
 
 if __name__ == "__main__":
     validar_token()
