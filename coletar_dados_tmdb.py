@@ -1,11 +1,12 @@
 import os
 import csv
+from collections.abc import Iterable
 from datetime import date, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import requests
 from dotenv import load_dotenv
-from IPython.display import display
-import pandas as pd
 
 load_dotenv()
 
@@ -54,21 +55,35 @@ def validar_token() -> bool:
         print(f"\n[ERRO DE CONEXAO] Nao foi possivel conectar ao TMDB: {e}\n")
         return False
 
-def _consultar_pagina_filmes(parametros: dict, pagina: int) -> dict:
+def _consultar_tmdb(caminho: str, alvo: str, parametros: dict | None = None) -> dict:
     try:
         resposta = requests.get(
-            f"{BASE_URL}/discover/movie",
+            f"{BASE_URL}{caminho}",
             headers=HEADERS,
-            params={**PARAMETROS_PADRAO, **parametros, "page": pagina},
+            params={**PARAMETROS_PADRAO, **(parametros or {})},
             timeout=10,
         )
         resposta.raise_for_status()
         return resposta.json()
     except requests.HTTPError as erro:
         status = erro.response.status_code
-        raise RuntimeError(f"Erro do TMDB na página {pagina} (HTTP {status}).") from None
+        raise RuntimeError(f"Erro do TMDB ao consultar {alvo} (HTTP {status}).") from None
     except requests.RequestException:
-        raise RuntimeError(f"Falha ao consultar a página {pagina} do TMDB.") from None
+        raise RuntimeError(f"Falha ao consultar {alvo} no TMDB.") from None
+
+
+def _consultar_pagina_filmes(parametros: dict, pagina: int) -> dict:
+    return _consultar_tmdb(
+        "/discover/movie", f"a página {pagina}", {**parametros, "page": pagina}
+    )
+
+
+def buscar_detalhes_filme(id_filme: int) -> dict:
+    """Retorna os detalhes brutos do filme, incluindo production_countries e genres."""
+    if type(id_filme) is not int or id_filme <= 0:
+        raise ValueError("O ID do filme deve ser um inteiro positivo.")
+
+    return _consultar_tmdb(f"/movie/{id_filme}", f"os detalhes do filme {id_filme}")
 
 
 def buscar_filmes_por_pais(id_pais: str, quantidade: int) -> list[dict]:
@@ -159,8 +174,44 @@ def buscar_filmes_por_periodo(data_inicio: str, data_fim: str) -> list[dict]:
     return list(filmes_por_id.values())
 
 
+def exportar_filmes_csv(filmes: Iterable[dict], caminho: str | Path) -> int:
+    """Busca os detalhes dos filmes listados e retorna o número de linhas exportadas."""
+    destino = Path(caminho)
+    quantidade = 0
+
+    with TemporaryDirectory(dir=destino.parent) as pasta_temporaria:
+        arquivo_temporario = Path(pasta_temporaria) / destino.name
+        with arquivo_temporario.open("w", encoding="utf-8", newline="") as arquivo:
+            escritor = csv.writer(arquivo)
+            escritor.writerow([
+                "id_tmdb",
+                "data_lancamento",
+                "paises_producao",
+                "generos",
+                "nota_media",
+                "quantidade_votos",
+            ])
+
+            for quantidade, filme in enumerate(filmes, start=1):
+                id_filme = filme["id"]
+                detalhes = buscar_detalhes_filme(id_filme)
+                paises = "|".join(
+                    pais["iso_3166_1"] for pais in detalhes.get("production_countries", [])
+                )
+                generos = "|".join(genero["name"] for genero in detalhes.get("genres", []))
+                escritor.writerow([
+                    id_filme,
+                    filme.get("release_date") or detalhes.get("release_date"),
+                    paises,
+                    generos,
+                    detalhes.get("vote_average"),
+                    detalhes.get("vote_count"),
+                ])
+
+        arquivo_temporario.replace(destino)
+
+    return quantidade
+
+
 if __name__ == "__main__":
     validar_token()
-    filmes = buscar_filmes_por_periodo("2024-01-01", "2024-01-01")
-    print(f"Total: {len(filmes)}")
-    display(filmes[:5])
