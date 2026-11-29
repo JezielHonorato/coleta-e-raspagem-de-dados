@@ -194,7 +194,11 @@ def exportar_filmes_csv(filmes: Iterable[dict], caminho: str | Path) -> int:
 
             for quantidade, filme in enumerate(filmes, start=1):
                 id_filme = filme["id"]
-                detalhes = buscar_detalhes_filme(id_filme)
+                try:
+                  detalhes = buscar_detalhes_filme(id_filme)
+                except RuntimeError as e:
+                  print(f"Erro ao buscar detalhes do filme {id_filme}: {e}")
+                  continue
                 paises = "|".join(
                     pais["iso_3166_1"] for pais in detalhes.get("production_countries", [])
                 )
