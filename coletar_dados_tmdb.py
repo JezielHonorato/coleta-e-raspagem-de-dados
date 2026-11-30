@@ -1,5 +1,5 @@
-import os
 import csv
+import os
 from collections.abc import Iterable
 from datetime import date, timedelta
 from pathlib import Path
@@ -15,7 +15,9 @@ TMDB_KEY = os.getenv("TMDB_API_KEY")
 # Verifica se a variavel de ambiente existe e nao e o texto de exemplo
 if not TMDB_KEY or TMDB_KEY.strip() == "seu_token_ou_api_key_aqui":
     print("\n[ERRO] Chave da API do TMDB nao configurada!")
-    print("Abra o arquivo .env e substitua 'seu_token_ou_api_key_aqui' pela sua chave real.\n")
+    print(
+        "Abra o arquivo .env e substitua 'seu_token_ou_api_key_aqui' pela sua chave real.\n"
+    )
     exit(1)
 
 BASE_URL = "https://api.themoviedb.org/3"
@@ -37,23 +39,30 @@ def validar_token() -> bool:
     """
     url = f"{BASE_URL}/authentication"
     try:
-        response = requests.get(url, headers=HEADERS, params=PARAMETROS_PADRAO, timeout=10)
-        
+        response = requests.get(
+            url, headers=HEADERS, params=PARAMETROS_PADRAO, timeout=10
+        )
+
         if response.status_code == 200:
             print("Autenticação no TMDB realizada com sucesso!")
             return True
         elif response.status_code == 401:
             print("\nErro!Token ou API Key invalida!")
             print("O TMDB rejeitou a credencial informada no arquivo .env.")
-            print("Verifique se copiou a chave corretamente em https://www.themoviedb.org/settings/api\n")
+            print(
+                "Verifique se copiou a chave corretamente em https://www.themoviedb.org/settings/api\n"
+            )
             return False
         else:
-            print(f"\n[AVISO] Resposta inesperada do TMDB (Status {response.status_code}): {response.text}\n")
+            print(
+                f"\n[AVISO] Resposta inesperada do TMDB (Status {response.status_code}): {response.text}\n"
+            )
             return False
-            
+
     except requests.exceptions.RequestException as e:
         print(f"\n[ERRO DE CONEXAO] Nao foi possivel conectar ao TMDB: {e}\n")
         return False
+
 
 def _consultar_tmdb(caminho: str, alvo: str, parametros: dict | None = None) -> dict:
     try:
@@ -67,7 +76,9 @@ def _consultar_tmdb(caminho: str, alvo: str, parametros: dict | None = None) -> 
         return resposta.json()
     except requests.HTTPError as erro:
         status = erro.response.status_code
-        raise RuntimeError(f"Erro do TMDB ao consultar {alvo} (HTTP {status}).") from None
+        raise RuntimeError(
+            f"Erro do TMDB ao consultar {alvo} (HTTP {status})."
+        ) from None
     except requests.RequestException:
         raise RuntimeError(f"Falha ao consultar {alvo} no TMDB.") from None
 
@@ -87,8 +98,7 @@ def buscar_detalhes_filme(id_filme: int) -> dict:
 
 
 def buscar_filmes_por_pais(id_pais: str, quantidade: int) -> list[dict]:
-    """Retorna a quantidade pedida de filmes por país de origem.
-    """
+    """Retorna a quantidade pedida de filmes por país de origem."""
     codigo_pais = id_pais.strip() if isinstance(id_pais, str) else ""
     if len(codigo_pais) != 2 or not codigo_pais.isascii() or not codigo_pais.isalpha():
         raise ValueError("Informe o código de duas letras do país, como BR.")
@@ -123,8 +133,7 @@ def buscar_filmes_por_pais(id_pais: str, quantidade: int) -> list[dict]:
 
 
 def buscar_filmes_por_periodo(data_inicio: str, data_fim: str) -> list[dict]:
-    """Coleta filmes pela data de lançamento principal, incluindo as duas datas.
-    """
+    """Coleta filmes pela data de lançamento principal, incluindo as duas datas."""
     try:
         inicio = date.fromisoformat(data_inicio)
         fim = date.fromisoformat(data_fim)
@@ -155,7 +164,9 @@ def buscar_filmes_por_periodo(data_inicio: str, data_fim: str) -> list[dict]:
         )
         if excede_limite:
             if inicio == fim:
-                raise RuntimeError(f"O dia {inicio} ultrapassa o limite de páginas do TMDB.")
+                raise RuntimeError(
+                    f"O dia {inicio} ultrapassa o limite de páginas do TMDB."
+                )
 
             meio = inicio + (fim - inicio) // 2
             coletar_intervalo(inicio, meio)
@@ -183,34 +194,41 @@ def exportar_filmes_csv(filmes: Iterable[dict], caminho: str | Path) -> int:
         arquivo_temporario = Path(pasta_temporaria) / destino.name
         with arquivo_temporario.open("w", encoding="utf-8", newline="") as arquivo:
             escritor = csv.writer(arquivo)
-            escritor.writerow([
-                "id_tmdb",
-                "data_lancamento",
-                "paises_producao",
-                "generos",
-                "nota_media",
-                "quantidade_votos",
-            ])
+            escritor.writerow(
+                [
+                    "id_tmdb",
+                    "data_lancamento",
+                    "paises_producao",
+                    "generos",
+                    "nota_media",
+                    "quantidade_votos",
+                ]
+            )
 
             for quantidade, filme in enumerate(filmes, start=1):
                 id_filme = filme["id"]
                 try:
-                  detalhes = buscar_detalhes_filme(id_filme)
+                    detalhes = buscar_detalhes_filme(id_filme)
                 except RuntimeError as e:
-                  print(f"Erro ao buscar detalhes do filme {id_filme}: {e}")
-                  continue
+                    print(f"Erro ao buscar detalhes do filme {id_filme}: {e}")
+                    continue
                 paises = "|".join(
-                    pais["iso_3166_1"] for pais in detalhes.get("production_countries", [])
+                    pais["iso_3166_1"]
+                    for pais in detalhes.get("production_countries", [])
                 )
-                generos = "|".join(genero["name"] for genero in detalhes.get("genres", []))
-                escritor.writerow([
-                    id_filme,
-                    filme.get("release_date") or detalhes.get("release_date"),
-                    paises,
-                    generos,
-                    detalhes.get("vote_average"),
-                    detalhes.get("vote_count"),
-                ])
+                generos = "|".join(
+                    genero["name"] for genero in detalhes.get("genres", [])
+                )
+                escritor.writerow(
+                    [
+                        id_filme,
+                        filme.get("release_date") or detalhes.get("release_date"),
+                        paises,
+                        generos,
+                        detalhes.get("vote_average"),
+                        detalhes.get("vote_count"),
+                    ]
+                )
 
         arquivo_temporario.replace(destino)
 
@@ -218,4 +236,6 @@ def exportar_filmes_csv(filmes: Iterable[dict], caminho: str | Path) -> int:
 
 
 if __name__ == "__main__":
-    validar_token()
+    if validar_token():
+        filmes = buscar_filmes_por_pais("BR", 100)
+        exportar_filmes_csv(filmes, "filmes_brasil.csv")
