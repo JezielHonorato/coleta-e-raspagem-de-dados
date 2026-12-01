@@ -8,8 +8,10 @@ from dotenv import load_dotenv
 load_dotenv()
 
 headers = {
-    # https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/User-Agent/Firefox
-    "User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:122.0) Gecko/20100101 Firefox/122.0"
+    "User-Agent": (
+        "ColetaPIB-IMD1152/1.0 "
+        "(https://github.com/JezielHonorato/coleta-e-raspagem-de-dados/issues)"
+    )
 }
 
 
