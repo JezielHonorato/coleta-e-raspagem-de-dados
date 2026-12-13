@@ -9,15 +9,12 @@ load_dotenv()
 
 headers = {
     "User-Agent": (
-        "ColetaPIB-IMD1152/1.0 "
-        "(https://github.com/JezielHonorato/coleta-e-raspagem-de-dados/issues)"
+        "(https://github.com/JezielHonorato/coleta-e-raspagem-de-dados)"
     )
 }
 
 
-def scrape_wikipedia_pib(
-    save_file: str = "scrape_wikipedia_pib", extension: str = "csv"
-) -> None:
+def scrape_wikipedia_pib(save_file="scrape_wikipedia_pib", extension="csv") -> None:
     """
     Esta função coleta uma tabela com valores do PIB (Produto Interno Bruto) dos países utilizando web scraping.
     O uso desta ferramenta é permitido, conforme https://pt.wikipedia.org/wiki/robots.txt.
@@ -88,7 +85,7 @@ def scrape_wikipedia_pib(
 
 def restcountries_api():
     base_url = "https://api.restcountries.com/countries/v5"
-    response_fields = "names.translations.por.common,population,area"
+    response_fields = "names.translations.por.common,region,subregion,codes.alpha_2,codes.alpha_3,population,area.kilometers"
     limit = 100  # Limite max da API (default = 25)
     total_paginas = 3
 
@@ -112,7 +109,6 @@ def restcountries_api():
             )
             response.raise_for_status()
 
-            # {'data': {'objects': [{'names': {'translations': {'por': {'common': 'Abecásia'}}}, '_meta': {'lastUpdatedTimestamp': 1788557516}}, ...],
             resposta_json = response.json()
             paises = resposta_json.get("data", {}).get("objects", [])
 
@@ -122,29 +118,46 @@ def restcountries_api():
             print(f"Erro ao acessar a API na página {pagina + 1}: {e}")
             break
 
-    filename = "paises_populacao_area.csv"
+    filename = "countries_data.csv"
 
     with open(filename, mode="w", newline="", encoding="utf-8") as arquivo_csv:
         writer = csv.writer(arquivo_csv)
-        writer.writerow(["pais", "populacao", "area_km2"])
+        writer.writerow(
+            [
+                "nome",
+                "region",
+                "subregion",
+                "codes_alpha2",
+                "codes_alpha3",
+                "populacao",
+                "area",
+            ]
+        )
 
         for pais in todos_paises:
             if not isinstance(pais, dict):
                 continue
 
-            nome = (
+            name = (
                 pais.get("names", {})
                 .get("translations", {})
                 .get("por", {})
-                .get("common", "Desconhecido")
+                .get("common")
             )
-            populacao = pais.get("population", 0)
-            area = pais.get("kilometers", 0)
+            region = pais.get("region")
+            subregion = pais.get("subregion")
+            codes_alpha2 = pais.get("codes", {}).get("alpha_2")
+            codes_alpha3 = pais.get("codes", {}).get("alpha_3")
+            populacao = pais.get("population")
+            area = pais.get("area", {}).get("kilometers")
 
-            writer.writerow([nome, populacao, area])
+            writer.writerow(
+                [name, region, subregion, codes_alpha2, codes_alpha3, populacao, area]
+            )
 
     print(f"O arquivo '{filename}' foi gerado com sucesso")
 
 
 # scrape_wikipedia_pib(save_file="pib_paises", extension="csv")
 # restcountries_api()
+"
